@@ -43,7 +43,28 @@ describe('ledger API backed by immutable per-transaction JSON', () => {
     await create({description:'출력 첫째',amount:100});await create({description:'출력 둘째',amount:200});await create({description:'검색 제외',amount:500});
     const before=await repo.control(),response=await api(request('/transactions/print?departmentId='+ids.edu+'&from=2026-05-01&to=2026-05-31&keyword=출력&pageSize=1&page=2',b));
     expect(response.status).toBe(200);expect(response.headers.get('content-type')).toContain('text/html');expect(response.headers.get('cache-control')).toBe('no-store');
-    const html=await response.text();expect(html).toContain('출력 첫째');expect(html).toContain('출력 둘째');expect(html).not.toContain('검색 제외');expect(html).toContain('검색 결과 전체 2건');expect(html).toContain('수입 합계: 300');expect(html).toContain('기간말 누적잔액: 1,800');expect(await repo.control()).toEqual(before);
+    const html=await response.text();expect(html).toContain('출력 첫째');expect(html).toContain('출력 둘째');expect(html).not.toContain('검색 제외');expect(html).not.toContain('검색 결과');expect(html).toContain('<span>수입금</span><strong>300원</strong>');expect(html).toContain('<span>기간잔액</span><strong>1,800원</strong>');expect(await repo.control()).toEqual(before);
+  });
+  it.each([['2026-05-01','2026-05-31'],['2026-01-01','2026-12-31']])('prints the same clean layout for %s to %s using original creation dates',async(from,to)=>{
+    vi.useFakeTimers({toFake:['Date']});
+    try{
+      vi.setSystemTime(new Date('2026-11-01T15:30:45Z'));
+      const tx=await create({description:'양식 확인',remark:'비고 확인',amount:123456});
+      vi.setSystemTime(new Date('2026-11-03T02:12:34Z'));
+      expect((await api(request('/transactions',b,update(tx,{remark:'수정된 비고'}),'PATCH'))).status).toBe(200);
+      const before=await repo.control();
+      const html=await(await api(request('/transactions/print?departmentId='+ids.edu+'&from='+from+'&to='+to+'&keyword=양식&sort=created_asc',b))).text();
+      expect(html).toContain('<h1>교육부 수입·지출 장부</h1>');
+      expect(html).toContain('조회기간 : '+from+' ~ '+to);
+      expect([...html.matchAll(/<th>(.*?)<\/th>/g)].map(m=>m[1])).toEqual(['거래일','유형','계정','적요·비고','수입','지출','거래 후 잔액','작성자','작성일']);
+      const row=html.match(/<tbody><tr[^>]*>(.*?)<\/tr>/)![1];
+      const cells=[...row.matchAll(/<td[^>]*>(.*?)<\/td>/g)].map(m=>m[1]);
+      expect(cells).toHaveLength(9);expect(cells[0]).toBe('2026-05-20');expect(cells[3]).toBe('양식 확인<br>수정된 비고');
+      expect(cells[4]).toBe('123,456');expect(cells[7]).toBe(before.users.find(u=>u.id===tx.createdBy)!.displayName);expect(cells[8]).toBe('2026-11-02');
+      for(const text of ['검색 결과','검색:','금액 단위','입력순','최초 입력시간','수정일','v2','15:30','02:12'])expect(html).not.toContain(text);
+      expect(html).toContain('<span>수입금</span><strong>123,456원</strong>');
+      expect(await repo.control()).toEqual(before);
+    }finally{vi.useRealTimers();}
   });
   it('escapes user entered descriptions and remarks in printable HTML',async()=>{
     await create({description:'<script>alert(1)</script>',remark:'<img src=x onerror=alert(1)>'});
@@ -354,7 +375,7 @@ describe('diary running balances and Excel export',()=>{
       const html=await(await api(request('/transactions/print?departmentId='+ids.edu,b))).text();
       const sheet=unzip(Buffer.from(await(await api(request('/transactions/export.xlsx?departmentId='+ids.edu,b))).arrayBuffer()))['xl/worksheets/sheet1.xml'];
       for(const output of [html,sheet])expect(output.indexOf('나중 입력')).toBeLessThan(output.indexOf('먼저 입력 수정'));
-      expect(html).toContain('최근 입력순');expect(html).toContain('최초 입력시간 기준');
+      expect(html).not.toContain('최근 입력순');expect(html).not.toContain('최초 입력시간 기준');
     }finally{vi.useRealTimers();}
   });
   it('breaks identical input times deterministically so pages do not shuffle',async()=>{
