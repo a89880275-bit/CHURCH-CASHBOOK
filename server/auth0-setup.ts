@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
-export const TEST_APP_ORIGIN = 'https://cool-scone-571b5f.netlify.app';
+export { APP_ORIGIN as TEST_APP_ORIGIN } from './site-target';
+import { APP_ORIGIN as TEST_APP_ORIGIN } from './site-target';
 export const TEST_NEON_BRANCH = 'br-fancy-bird-azmi6jh6';
 export function auth0TestSettings(input: Record<string, string | undefined>, current: Record<string, string | undefined>) {
   if (current.NEON_BRANCH_ID !== TEST_NEON_BRANCH || current.STORAGE_DRIVER !== 'postgres' || current.ACCOUNTING_WRITES_ENABLED !== 'false') throw new Error('TEST_ENV_REQUIRED');

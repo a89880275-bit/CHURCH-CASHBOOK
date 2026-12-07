@@ -1,3 +1,4 @@
+import { APP_ORIGIN } from './site-target';
 import { randomBytes } from 'node:crypto';
 import { ApiError } from './store';
 
@@ -13,7 +14,7 @@ export type ManagementConfig = { domain: string; clientId: string; clientSecret:
 export function auth0Management(c: ManagementConfig, request: typeof fetch = fetch): InvitationProvider {
   if (!/^[a-zA-Z0-9.-]+$/.test(c.domain) || !c.domain.includes('.') || !c.clientId || !c.clientSecret || !c.loginClientId || c.clientId === c.loginClientId || c.connection !== 'Username-Password-Authentication') throw new ApiError(503, 'INVITATION_NOT_CONFIGURED', '담당자 초대 서버 설정을 확인하세요.');
   const origin = `https://${c.domain.toLowerCase()}`;
-  if (new URL(c.issuer).origin !== origin || c.application !== 'https://cool-scone-571b5f.netlify.app') throw new ApiError(503, 'INVITATION_TEST_ONLY', '현재 초대 기능은 지정된 테스트 사이트에서만 사용할 수 있습니다.');
+  if (new URL(c.issuer).origin !== origin || c.application !== APP_ORIGIN) throw new ApiError(503, 'INVITATION_TEST_ONLY', '현재 초대 기능은 지정된 테스트 사이트에서만 사용할 수 있습니다.');
   let token: string | undefined, expires = 0;
   async function accessToken() {
     if (token && Date.now() < expires) return token;

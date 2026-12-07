@@ -1,3 +1,4 @@
+import { trustedInvitationApplication } from './site-target';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { type Control, type User } from './schema';
@@ -86,7 +87,7 @@ export async function handleInvitations(args: { path: string; method: string; us
     let identity: RemoteIdentity;
     try {
       const matches = await remote.find(i.email);
-      const owned = matches.filter(m => m.invitationId === id && m.application === 'https://cool-scone-571b5f.netlify.app' && m.connection === 'Username-Password-Authentication' && m.email.toLowerCase() === i.email && m.subject.startsWith('auth0|'));
+      const owned = matches.filter(m => m.invitationId === id && trustedInvitationApplication(m.application) && m.connection === 'Username-Password-Authentication' && m.email.toLowerCase() === i.email && m.subject.startsWith('auth0|'));
       if (matches.length) {
         if (matches.length !== 1 || owned.length !== 1) throw new ApiError(409, 'EXISTING_ACCOUNT', '기존 인증 계정은 이메일만으로 연결하지 않습니다.');
         identity = owned[0];
@@ -94,7 +95,7 @@ export async function handleInvitations(args: { path: string; method: string; us
         if (!create) throw new ApiError(409, 'CREATE_UNKNOWN', '이전 계정 생성 결과를 아직 확인하지 못했습니다. 중복 생성하지 않고 보류합니다.');
         identity = await remote.create({ email: i.email, displayName: i.displayName, invitationId: id });
       }
-      if (identity.invitationId !== id || identity.application !== 'https://cool-scone-571b5f.netlify.app' || identity.connection !== 'Username-Password-Authentication' || identity.email.toLowerCase() !== i.email || !identity.subject.startsWith('auth0|')) throw new ApiError(409, 'CREATE_UNKNOWN', '인증 계정의 생성 출처 확인이 필요합니다.');
+      if (identity.invitationId !== id || !trustedInvitationApplication(identity.application) || identity.connection !== 'Username-Password-Authentication' || identity.email.toLowerCase() !== i.email || !identity.subject.startsWith('auth0|')) throw new ApiError(409, 'CREATE_UNKNOWN', '인증 계정의 생성 출처 확인이 필요합니다.');
     } catch (e) {
       const code = errorCode(e);
       await mutate(state => { const v = item(state, id); v.status = code === 'EXISTING_ACCOUNT' ? 'REVIEW_REQUIRED' : code === 'CREATE_FAILED' || code === 'REMOTE_LOOKUP_FAILED' || code === 'MANAGEMENT_AUTH_FAILED' ? 'CREATE_FAILED' : 'CREATING'; v.errorCode = code === 'EXISTING_ACCOUNT' ? 'EXISTING_ACCOUNT' : v.status === 'CREATE_FAILED' ? 'CREATE_FAILED' : 'CREATE_UNKNOWN'; audit(state, v, 'Auth0 계정 생성 실패 또는 확인 보류'); });
@@ -121,7 +122,7 @@ export async function handleInvitations(args: { path: string; method: string; us
   let mailError: string | undefined;
   try {
     const matches = await remote.find(i.email);
-    if (matches.length !== 1 || matches[0].subject !== i.subject || matches[0].invitationId !== id || matches[0].application !== 'https://cool-scone-571b5f.netlify.app' || matches[0].connection !== 'Username-Password-Authentication') throw new ApiError(409, 'MAIL_FAILED', '메일 대상 인증 계정이 변경되어 발송을 중단했습니다.');
+    if (matches.length !== 1 || matches[0].subject !== i.subject || matches[0].invitationId !== id || !trustedInvitationApplication(matches[0].application) || matches[0].connection !== 'Username-Password-Authentication') throw new ApiError(409, 'MAIL_FAILED', '메일 대상 인증 계정이 변경되어 발송을 중단했습니다.');
     await mutate(state => { item(state, id); });
     await remote.sendPasswordEmail(i.email);
   } catch (e) { mailError = errorCode(e); }

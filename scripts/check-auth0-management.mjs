@@ -6,7 +6,7 @@ const fail = code => { throw new Error(code); };
 try {
   const current = parseEnv(await readFile(new URL('../.env.local', import.meta.url), 'utf8'));
   const input = parseEnv(await readFile(new URL('../.private/deployment/auth0-management-input.env', import.meta.url), 'utf8'));
-  if (current.APP_ORIGIN !== 'https://cool-scone-571b5f.netlify.app' || current.NEON_BRANCH_ID !== 'br-fancy-bird-azmi6jh6') fail('TEST_TARGET_REQUIRED');
+  if (current.APP_ORIGIN !== 'https://junae-cashbook.netlify.app' || current.NEON_BRANCH_ID !== 'br-fancy-bird-azmi6jh6') fail('TEST_TARGET_REQUIRED');
   const domain = input.AUTH0_MGMT_DOMAIN?.trim();
   if (!domain || !/^[a-zA-Z0-9.-]+$/.test(domain)) fail('DOMAIN_INVALID');
   const origin = `https://${domain.toLowerCase()}`;

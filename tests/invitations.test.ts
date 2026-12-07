@@ -10,7 +10,7 @@ import { ids, seed } from '../server/seed';
 import { ApiError } from '../server/store';
 import { auth0Management, type InvitationProvider, type RemoteIdentity } from '../server/auth0-management';
 
-const origin = 'http://127.0.0.1:5173', application = 'https://cool-scone-571b5f.netlify.app';
+const origin = 'http://127.0.0.1:5173', application = 'https://junae-cashbook.netlify.app';
 let repo: FileRepository, root: string, admin: string, accountant: string, api: ReturnType<typeof createApi>;
 let identities: RemoteIdentity[], remote: InvitationProvider;
 const input = () => ({ requestId: randomUUID(), displayName: '초대 담당자', email: 'invite@example.com', departmentId: ids.edu, expectedRevision: 1 });
@@ -127,6 +127,19 @@ describe('department accountant invitation saga with persisted JSON', () => {
   it('does not resend to an email reassigned to a different identity', async () => {
     const body = input(); await request('', body); identities[0] = { ...identities[0], subject: 'auth0|someone-else' }; later();
     expect((await request('/retry', { id: body.requestId })).status).toBe(202); expect(remote.sendPasswordEmail).toHaveBeenCalledTimes(1);
+  });
+  it.each(['https://cool-scone-571b5f.netlify.app',application])('retains same-subject resend and assignments after rename for %s metadata',async(provenance)=>{
+    const body=input();expect((await request('',body)).status).toBe(201);
+    const before=await repo.control();identities[0].application=provenance;later();
+    expect((await request('/retry',{id:body.requestId})).status).toBe(201);
+    const after=await repo.control();expect(after.users).toEqual(before.users);expect(after.assignments).toEqual(before.assignments);expect(after.transactionRefs).toEqual(before.transactionRefs);
+    expect(remote.create).toHaveBeenCalledTimes(1);expect(remote.sendPasswordEmail).toHaveBeenCalledTimes(2);
+  });
+  it('rejects an unrelated invitation origin even when email, invitation and subject match',async()=>{
+    const body=input();expect((await request('',body)).status).toBe(201);
+    identities[0].application='https://unrelated.netlify.app';later();
+    expect((await request('/retry',{id:body.requestId})).status).toBe(202);
+    expect(remote.sendPasswordEmail).toHaveBeenCalledTimes(1);
   });
   it('never exposes subject or worker lease identifiers through invitation list', async () => {
     await request('', input()); const response = await request(''), text = await response.text();

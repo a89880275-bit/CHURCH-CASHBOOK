@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 try {
   const source = await readFile('.env.local', 'utf8'), current = parseEnv(source);
   const input = parseEnv(await readFile('.private/deployment/auth0-management-input.env', 'utf8'));
-  if (current.APP_ORIGIN !== 'https://cool-scone-571b5f.netlify.app' || current.NEON_BRANCH_ID !== 'br-fancy-bird-azmi6jh6' || current.STORAGE_DRIVER !== 'postgres' || current.ACCOUNTING_WRITES_ENABLED !== 'true') throw Error('TEST_ENV_REQUIRED');
+  if (current.APP_ORIGIN !== 'https://junae-cashbook.netlify.app' || current.NEON_BRANCH_ID !== 'br-fancy-bird-azmi6jh6' || current.STORAGE_DRIVER !== 'postgres' || current.ACCOUNTING_WRITES_ENABLED !== 'true') throw Error('TEST_ENV_REQUIRED');
   const domain = input.AUTH0_MGMT_DOMAIN?.trim().toLowerCase(), id = input.AUTH0_MGMT_CLIENT_ID?.trim(), secret = input.AUTH0_MGMT_CLIENT_SECRET?.trim();
   if (!domain || !/^[a-zA-Z0-9.-]+$/.test(domain) || new URL(current.OIDC_ISSUER).origin !== `https://${domain}` || !id || !secret || id === current.OIDC_CLIENT_ID || !/^[a-zA-Z0-9._~+\/-]+={0,2}$/.test(secret)) throw Error('MANAGEMENT_INPUT_INVALID');
   const settings = { AUTH0_MGMT_DOMAIN: domain, AUTH0_MGMT_CLIENT_ID: id, AUTH0_MGMT_CLIENT_SECRET: secret, AUTH0_DATABASE_CONNECTION: 'Username-Password-Authentication', AUTH0_INVITATIONS_ENABLED: 'true' };
