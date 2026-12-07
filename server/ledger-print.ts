@@ -11,8 +11,8 @@ h1{text-align:center;font-size:22pt;font-weight:700;line-height:1.25;margin:0 0 
 .period{text-align:center;font-size:11pt;margin:0 0 4mm}
 .report-header{break-inside:avoid;page-break-inside:avoid;break-after:avoid}
 .summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid #000;margin:0 0 4mm;break-inside:avoid}
-.summary-item{text-align:center;padding:3mm 1mm}.summary-item+.summary-item{border-left:1px solid #000}
-.summary-item span{display:block;font-size:12pt;margin-bottom:1mm}.summary-item strong{display:block;font-size:16pt;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.summary-item{text-align:center;padding:2.2mm 1mm}.summary-item+.summary-item{border-left:1px solid #000}
+.summary-item span{display:block;font-size:11pt;margin-bottom:.6mm}.summary-item strong{display:block;font-size:14pt;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 table{width:100%;table-layout:fixed;border-collapse:collapse}th,td{border:1px solid #999;padding:1.5mm 1mm;vertical-align:middle;text-align:center;overflow-wrap:anywhere}
 th{background:#eee;color:#000;font-weight:700;print-color-adjust:exact;-webkit-print-color-adjust:exact}thead{display:table-header-group}
 .money{text-align:right;font-variant-numeric:tabular-nums}.description{text-align:left}.deleted{text-decoration:line-through;color:#000}
