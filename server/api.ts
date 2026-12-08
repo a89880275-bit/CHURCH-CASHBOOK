@@ -6,6 +6,8 @@ import { ApiError, type Repository } from './store';
 import { authenticate, callback, issueSession, login, logout, logoutCallback, switchLogin, checkSessionContext, type AuthConfig } from './auth';
 import { allowedDepartments, koreaDate, requireAdmin, requireDepartment } from './policy';
 import { handleMasterData } from './master-data';
+import {handleUserDeletions} from './user-deletions';
+import type {DeletionProvider} from './user-deletion-provider';
 import { handleAccountCatalog } from './account-catalog';
 import { handleAccountTemplate } from './account-template';
 import { handleInvitations } from './invitations';
@@ -18,7 +20,7 @@ import { handleReportExport } from './report-export';
 import { auditSchema, dateSchema } from './schema';
 const json=(data:unknown,status=200)=>Response.json({success:true,data},{status});
 async function body(req:Request){if(!req.headers.get('content-type')?.startsWith('application/json'))throw new ApiError(415,'JSON_REQUIRED','JSON 요청이 필요합니다.');const text=await req.text();if(Buffer.byteLength(text)>(new URL(req.url).pathname.match(/\/admin\/(backups|standard-accounts)\//)?4*1024*1024:16384))throw new ApiError(413,'BODY_TOO_LARGE','요청 크기가 너무 큽니다.');try{return JSON.parse(text);}catch{throw new ApiError(400,'INVALID_JSON','JSON 형식이 올바르지 않습니다.');}}
-export function createApi(repo:Repository,options:{origin:string;local?:boolean;auth?:AuthConfig;sessionBoundary?:boolean;invitationProvider?:()=>InvitationProvider}){
+export function createApi(repo:Repository,options:{origin:string;local?:boolean;auth?:AuthConfig;sessionBoundary?:boolean;invitationProvider?:()=>InvitationProvider;deletionProvider?:()=>DeletionProvider}){
   return async(req:Request):Promise<Response>=>{
     let response:Response;
     try {
@@ -55,7 +57,8 @@ export function createApi(repo:Repository,options:{origin:string;local?:boolean;
         if(path.startsWith('/api/admin/'))requireAdmin(user);
         const template=await handleAccountTemplate({path,method,state,user,repo,body:()=>body(req)});
         const catalog=template??await handleAccountCatalog({path,method,url,state,user,repo,body:()=>body(req)});
-        const operation=catalog??await handleInvitations({path,method,user,repo,body:()=>body(req),provider:options.invitationProvider})??await handleClosings({path,method,url,state,user,repo,body:()=>body(req)})??await handleBackups({path,method,url,state,user,repo,body:()=>body(req)})??await handleReportExport({path,method,url,state,user,repo});
+        const deletion=await handleUserDeletions({path,method,url,user,repo,local:!!options.local,body:()=>body(req),provider:options.deletionProvider});
+        const operation=deletion??catalog??await handleInvitations({path,method,user,repo,body:()=>body(req),provider:options.invitationProvider})??await handleClosings({path,method,url,state,user,repo,body:()=>body(req)})??await handleBackups({path,method,url,state,user,repo,body:()=>body(req)})??await handleReportExport({path,method,url,state,user,repo});
         const master = operation ? null : await handleMasterData({path,method,url,state,user,repo,local:!!options.local,body:()=>body(req)});
         const report = operation || master ? null : await handleReports({path,method,url,state,user,repo});
         const ledger = operation || master || report ? null : await handleLedger({path,method,url,state,user,repo,body:()=>body(req)});

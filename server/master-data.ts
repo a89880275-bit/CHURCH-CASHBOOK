@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import {
   accountCreateInput, accountUpdateInput, departmentCreateInput, departmentUpdateInput,
   userCreateInput, userUpdateInput, type Control, type User,
@@ -44,6 +44,7 @@ export async function handleMasterData(args: {
       const next = await repo.updateControl(input.expectedRevision, current => {
         const admin = actor(current, user.subject); requireAdmin(admin);
         if (current.users.some(u => u.loginId.toLowerCase() === created.loginId || u.subject === subject)) throw new ApiError(409, 'USER_DUPLICATE', '이미 등록된 아이디 또는 인증 사용자입니다.');
+        if(current.userDeletions?.some(d=>d.subjectHash===createHash('sha256').update(subject).digest('hex')))throw new ApiError(409,'DELETED_IDENTITY','삭제 요청된 인증 계정은 다시 연결할 수 없습니다. 새 초대로 등록하세요.');
         current.users.push(created);
         audit(current, admin, 'USER', created.id, null, 'USER_CREATED', null, publicUser(created), input.reason);
         return current;
@@ -56,6 +57,7 @@ export async function handleMasterData(args: {
       const index = current.users.findIndex(u => u.id === input.id);
       if (index < 0) throw new ApiError(404, 'USER_NOT_FOUND', '사용자를 찾을 수 없습니다.');
       const before = current.users[index];
+      if(current.userDeletions?.some(d=>d.targetKind==='USER'&&d.targetId===before.id))throw new ApiError(409,'USER_DELETING','삭제 요청된 계정은 수정·사용재개할 수 없습니다. 삭제 상태를 확인하세요.');
       const after = { ...before, displayName: input.displayName, role: input.role, status: input.status };
       if (before.role === 'ADMIN' && before.status === 'ACTIVE' && (after.role !== 'ADMIN' || after.status !== 'ACTIVE') && !current.users.some(u => u.id !== before.id && u.role === 'ADMIN' && u.status === 'ACTIVE')) throw new ApiError(409, 'LAST_ADMIN', '마지막 활성 관리자의 권한을 제거할 수 없습니다.');
       current.users[index] = after;

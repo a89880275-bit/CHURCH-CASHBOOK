@@ -30,7 +30,7 @@ export const accountSchema = z.object({
 export const auditSchema = z.object({
   id: z.uuid(), actorUserId: z.uuid(), departmentId: z.uuid().nullable(),
   entityType: z.enum(['STANDARD_ACCOUNT', 'USER', 'DEPARTMENT', 'ACCOUNT', 'ASSIGNMENT', 'STORAGE', 'TRANSACTION', 'OPENING_BALANCE', 'CLOSING']).optional(), entityId: z.string().optional(),
-  action: z.enum(['TEMPLATE_INSTALLED','TEMPLATE_UPDATED','STANDARD_ACCOUNT_CREATED','STANDARD_ACCOUNT_UPDATED','STANDARD_CATALOG_RESTORED','ACCOUNT_IMPORTED','ACCOUNT_SOURCE_LINKED','INVITATION_UPDATED', 'ASSIGNMENT_REPLACED', 'USER_CREATED', 'USER_UPDATED', 'DEPARTMENT_CREATED', 'DEPARTMENT_UPDATED', 'ACCOUNT_CREATED', 'ACCOUNT_UPDATED', 'STORAGE_RESTORED', 'TRANSACTION_CREATED', 'TRANSACTION_UPDATED', 'TRANSACTION_DELETED', 'OPENING_BALANCE_SET', 'MONTH_CLOSED', 'MONTH_REOPENED', 'YEAR_CLOSED', 'YEAR_REOPENED']),
+  action: z.enum(['TEMPLATE_INSTALLED','TEMPLATE_UPDATED','STANDARD_ACCOUNT_CREATED','STANDARD_ACCOUNT_UPDATED','STANDARD_CATALOG_RESTORED','ACCOUNT_IMPORTED','ACCOUNT_SOURCE_LINKED','INVITATION_UPDATED', 'ASSIGNMENT_REPLACED', 'USER_CREATED', 'USER_UPDATED', 'DEPARTMENT_CREATED', 'DEPARTMENT_UPDATED', 'ACCOUNT_CREATED', 'ACCOUNT_UPDATED', 'STORAGE_RESTORED', 'TRANSACTION_CREATED', 'TRANSACTION_UPDATED', 'TRANSACTION_DELETED', 'OPENING_BALANCE_SET', 'MONTH_CLOSED', 'MONTH_REOPENED', 'YEAR_CLOSED', 'YEAR_REOPENED', 'USER_DELETION_UPDATED']),
   occurredAt: z.iso.datetime(), reason: text(500), before: z.unknown(), after: z.unknown(),
 }).strict();
 export const transactionRefSchema = z.object({ id: z.uuid(), departmentId: z.uuid(), version: z.number().int().positive(), hash: z.string().regex(/^[a-f0-9]{64}$/) }).strict();
@@ -44,6 +44,10 @@ export const invitationSchema = z.object({
   subject: text(255).optional(), userId: z.uuid().optional(), operationId: z.uuid(), leaseUntil: z.number().finite(),
   mailAttempts: z.array(z.number().finite()).max(100), errorCode: z.enum(['CREATE_FAILED', 'CREATE_UNKNOWN', 'EXISTING_ACCOUNT', 'MAIL_FAILED', 'MAIL_UNKNOWN']).optional(),
 }).strict();
+export const userDeletionSchema=z.object({
+ id:z.uuid(),targetId:z.uuid(),targetKind:z.enum(['USER','INVITATION']),subject:z.string().max(255).optional(),subjectHash:z.string().regex(/^[a-f0-9]{64}$/).optional(),displayName:text(80),maskedEmail:z.string().max(254),requestedBy:z.uuid(),requestedAt:z.iso.datetime(),updatedAt:z.iso.datetime(),reason:text(500),
+ status:z.enum(['REQUESTED','PROCESSING','COMPLETED','FAILED','UNKNOWN']),auth0Result:z.enum(['PENDING','ABSENT','NOT_APPLICABLE','FAILED','UNKNOWN']),dbResult:z.enum(['BLOCKED','COMPLETED']),errorCode:z.enum(['DELETE_REMOTE_FAILED','DELETE_UNKNOWN','DELETE_DB_FAILED']).optional(),worker:z.uuid(),leaseUntil:z.number().finite(),
+}).strict();
 export const controlSchema = z.object({
   schemaVersion: z.literal(1), revision: z.number().int().positive(),
   users: z.array(userSchema), departments: z.array(departmentSchema),
@@ -51,12 +55,16 @@ export const controlSchema = z.object({
   transactionRefs: z.array(transactionRefSchema).default([]), openingBalances: z.array(openingBalanceSchema).default([]), closings: z.array(closingSchema).default([]),
   annualClosings:z.array(annualClosingSchema).optional(),
   invitations: z.array(invitationSchema).optional(),
+  userDeletions:z.array(userDeletionSchema).optional(),
   standardAccounts:z.array(standardAccountSchema).optional(),
   accountImports:z.array(z.object({id:z.uuid(),departmentId:z.uuid(),actorUserId:z.uuid(),standardAccountIds:z.array(z.uuid()).min(1).max(100),accountIds:z.array(z.uuid()).min(1).max(100),createdAt:z.iso.datetime()}).strict()).optional(),
   accountTemplate:z.object({enabled:z.boolean(),version:z.number().int().positive(),updatedAt:z.iso.datetime(),updatedBy:z.uuid()}).strict().optional(),
 }).strict().superRefine((s, ctx) => {
   const issue = (message: string) => ctx.addIssue({ code: 'custom', message });
   const unique = (values: string[]) => new Set(values).size === values.length;
+  if(!unique((s.userDeletions??[]).map(d=>d.id))||!unique((s.userDeletions??[]).filter(d=>d.status!=='COMPLETED').map(d=>d.targetKind+':'+d.targetId)))issue('중복 사용자 삭제 작업');
+  for(const d of s.userDeletions??[]){if(!s.users.some(u=>u.id===d.requestedBy))issue('삭제 요청 관리자 참조 오류');if(d.status==='COMPLETED'&&(d.dbResult!=='COMPLETED'||!['ABSENT','NOT_APPLICABLE'].includes(d.auth0Result)||d.subject))issue('삭제 완료 확인 누락');if(d.targetKind==='USER'&&s.users.some(u=>u.id===d.targetId&&u.status==='ACTIVE'))issue('삭제 대상 사용자 활성화 금지');}
+
   if(!unique((s.standardAccounts??[]).filter(a=>a.seedKey).map(a=>a.seedKey!)))issue('중복 표준 목록 키');
   if((s.standardAccounts??[]).some(a=>a.treatment&&a.treatment!=='NORMAL'&&a.type!=='INCOME'))issue('이월/환불 안내 과목은 수입 분류에만 둘 수 있습니다.');
   if((s.standardAccounts??[]).some(a=>a.isDefault&&a.status!=='ACTIVE'))issue('기본 과목은 활성 상태여야 합니다. 기본 지정을 먼저 해제하세요.');

@@ -40,6 +40,27 @@ beforeEach(async () => {
   admin = (await issueSession(repo, 'oidc-test:admin')).split(';')[0]; staff = (await issueSession(repo, 'oidc-test:accountant')).split(';')[0];
 });
 describe('real PostgreSQL storage and production-mode APIs', () => {
+ it('never commits both user deletion and racing accounting activity across SQL pools',async()=>{
+  const uid=randomUUID(),subject='auth0|sql-race-delete';await repo.commitLedger(s=>{s.users.push({id:uid,subject,loginId:'sql.race.delete',displayName:'경합 검수',role:'ACCOUNTANT',status:'ACTIVE',createdAt:new Date().toISOString()});s.assignments.push({id:randomUUID(),userId:uid,departmentId:ids.edu,validFrom:'2026-01-01',validTo:null,assignedBy:ids.admin,reason:'격리 검수'});return s;});const session=(await issueSession(peer,subject)).split(';')[0];let exists=true;const provider={ready:async()=>{},exists:async()=>exists,remove:async()=>{exists=false;}};const deletionApi=createApi(repo,{origin,deletionProvider:()=>provider});const tx=create();const [deletion,work]=await Promise.all([deletionApi(req('/admin/user-deletions',admin,{requestId:randomUUID(),targetId:uid,targetKind:'USER',reason:'동시성 검수',confirmed:true})),peerApi(req('/transactions',session,tx))]);expect(deletion.ok&&work.ok).toBe(false);const state=await peer.control();if(work.ok){expect(deletion.status).toBe(409);expect(state.users.some(u=>u.id===uid)).toBe(true);expect(state.transactionRefs.some(t=>t.id===tx.requestId)).toBe(true);}else{expect(deletion.status).toBe(200);expect(state.users.some(u=>u.id===uid)).toBe(false);expect(state.transactionRefs.some(t=>t.id===tx.requestId)).toBe(false);}
+ });
+
+  it('serializes user deletion gating across SQL pools, denies stale work, and recovers failed cleanup',async()=>{
+    const uid=randomUUID(),subject='auth0|sql-delete-fixture';
+    await repo.commitLedger(s=>{s.users.push({id:uid,subject,loginId:'sql.delete.fixture',displayName:'SQL 삭제 검수',role:'ACCOUNTANT',status:'ACTIVE',createdAt:new Date().toISOString()});s.assignments.push({id:randomUUID(),userId:uid,departmentId:ids.edu,validFrom:'2026-01-01',validTo:null,assignedBy:ids.admin,reason:'격리 검수'});return s;});
+    const target=(await issueSession(repo,subject)).split(';')[0],before=await repo.control();let exists=true,release!:()=>void,entered!:()=>void;
+    const gate=new Promise<void>(r=>release=r),started=new Promise<void>(r=>entered=r);let deletes=0;
+    const provider={ready:async()=>{},exists:async()=>exists,remove:async()=>{deletes++;entered();await gate;exists=false;}};
+    const deletionApi=createApi(repo,{origin,deletionProvider:()=>provider});const body={requestId:randomUUID(),targetId:uid,targetKind:'USER',reason:'격리 SQL 삭제 검수',confirmed:true};
+    const original=repo.commitLedger.bind(repo);let fail=true;repo.commitLedger=change=>original(async s=>{const next=await change(s);if(fail&&next.userDeletions?.some(d=>d.status==='COMPLETED')){fail=false;throw Error('injected cleanup failure');}return next;});
+    const pending=deletionApi(req('/admin/user-deletions',admin,body));await started;
+    expect((await peerApi(req('/me',target))).status).toBe(401);
+    expect((await peerApi(req('/transactions',target,create()))).status).toBe(401);
+    const blocked=await peer.control();expect(blocked.users.find(u=>u.id===uid)!.status).toBe('DISABLED');
+    release();expect((await pending).status).toBe(202);const failed=await peer.control();expect(failed.userDeletions![0]).toMatchObject({status:'FAILED',auth0Result:'ABSENT',dbResult:'BLOCKED'});
+    expect((await deletionApi(req('/admin/user-deletions/retry',admin,{id:body.requestId}))).status).toBe(200);
+    const after=await peer.control();expect(after.users.some(u=>u.id===uid)).toBe(false);expect(after.assignments.some(a=>a.userId===uid)).toBe(false);expect(after.transactionRefs).toEqual(before.transactionRefs);expect(after.openingBalances).toEqual(before.openingBalances);expect(after.userDeletions![0].status).toBe('COMPLETED');expect(deletes).toBe(1);
+  });
+
   it('serializes staff initial opening balances across two connections and reserves amendments for admin',async()=>{
     await repo.commitLedger(s=>{s.openingBalances=[];return s;});
     const body={departmentId:ids.edu,date:'2026-01-01',amount:0,reason:'최초 잔액 동시 검수',expectedRevision:(await repo.control()).revision};

@@ -35,7 +35,10 @@ export function parseBackup(value:unknown){
 }
 export function restoreCandidate(current:Control,p:Payload){
   const ids=p.departments.map(d=>d.id),next=structuredClone(current);
-  for(const u of p.users)if(!next.users.some(x=>x.id===u.id))next.users.push({...u,subject:`archive:${u.id}`,loginId:`archive.${u.id}`,role:'ACCOUNTANT',status:'DISABLED'});
+  const deletedUsers=new Set((current.userDeletions??[]).filter(d=>d.targetKind==='USER').map(d=>d.targetId));
+  const referencedUsers=[...p.transactions.flatMap(t=>[t.createdBy,t.updatedBy,...(t.deletedBy?[t.deletedBy]:[])]),...p.openingBalances.flatMap(b=>[b.createdBy,b.updatedBy]),...[...p.closings,...p.annualClosings].flatMap(c=>c.updatedBy?[c.updatedBy]:[]),...p.audit.map(a=>a.actorUserId),...p.accounts.flatMap(a=>a.importedBy?[a.importedBy]:[])];
+  if(referencedUsers.some(id=>deletedUsers.has(id)))throw new ApiError(409,'DELETED_USER_RESTORE','삭제 작업 대상 사용자의 업무 이력이 있는 백업은 별도 검수가 필요합니다.');
+  for(const u of p.users)if(!deletedUsers.has(u.id)&&!next.users.some(x=>x.id===u.id))next.users.push({...u,subject:`archive:${u.id}`,loginId:`archive.${u.id}`,role:'ACCOUNTANT',status:'DISABLED'});
   for(const d of p.departments)if(!next.departments.some(x=>x.id===d.id))next.departments.push({...d,status:'INACTIVE'});
   const replace=<T extends {departmentId:string}>(old:T[],restored:T[])=>[...old.filter(r=>!ids.includes(r.departmentId)),...restored];
   next.accounts=replace(next.accounts,p.accounts);next.transactionRefs=replace(next.transactionRefs,p.transactionRefs);next.openingBalances=replace(next.openingBalances,p.openingBalances);next.closings=replace(next.closings,p.closings);next.annualClosings=replace(next.annualClosings??[],p.annualClosings);

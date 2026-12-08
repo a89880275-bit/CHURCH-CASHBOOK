@@ -1,0 +1,17 @@
+import { ApiError } from './store';
+import { APP_ORIGIN } from './site-target';
+export interface DeletionProvider { ready():Promise<void>; exists(subject:string):Promise<boolean>; remove(subject:string):Promise<void> }
+type Config={domain:string;clientId:string;clientSecret:string;issuer:string;application:string};
+export function auth0Deletion(c:Config,request:typeof fetch=fetch):DeletionProvider{
+ if(!/^[a-zA-Z0-9.-]+$/.test(c.domain)||!c.domain.includes('.')||!c.clientId||!c.clientSecret||new URL(c.issuer).origin!==`https://${c.domain}`||c.application!==APP_ORIGIN)throw new ApiError(503,'DELETION_NOT_CONFIGURED','사용자 삭제 서버 설정을 확인하세요.');
+ const origin=`https://${c.domain}`;let token='',expires=0;
+ async function ready(){if(token&&Date.now()<expires)return;let r:Response;
+  try{r=await request(origin+'/oauth/token',{method:'POST',redirect:'error',signal:AbortSignal.timeout(8000),headers:{'content-type':'application/json'},body:JSON.stringify({grant_type:'client_credentials',client_id:c.clientId,client_secret:c.clientSecret,audience:origin+'/api/v2/',scope:'read:users delete:users'})});}catch{throw new ApiError(503,'DELETE_PERMISSION_REQUIRED','Auth0 삭제 권한 연결을 확인하세요.');}
+  if(!r.ok)throw new ApiError(503,'DELETE_PERMISSION_REQUIRED','서버용 앱의 read:users·delete:users 권한을 확인하세요.');
+  const data=await r.json(),scopes=new Set(String(data.scope??'').split(' '));if(typeof data.access_token!=='string'||!scopes.has('read:users')||!scopes.has('delete:users'))throw new ApiError(503,'DELETE_PERMISSION_REQUIRED','서버용 앱의 read:users·delete:users 권한이 필요합니다.');token=data.access_token;expires=Date.now()+Math.max(0,Math.min(Number(data.expires_in)||0,3600)-60)*1000;
+ }
+ async function call(subject:string,method:string){if(!/^auth0\|[^\s]{1,240}$/.test(subject))throw new ApiError(409,'IDENTITY_REVIEW_REQUIRED','Auth0 DB 계정 식별자를 확인하세요.');await ready();return request(origin+'/api/v2/users/'+encodeURIComponent(subject),{method,redirect:'error',signal:AbortSignal.timeout(8000),headers:{authorization:`Bearer ${token}`}});}
+ return {ready,async exists(subject){let r:Response;try{r=await call(subject,'GET');}catch(e){if(e instanceof ApiError)throw e;throw new ApiError(503,'DELETE_UNKNOWN','Auth0 계정 존재 여부를 확인하지 못했습니다. 다시 확인하세요.');}if(r.status===404)return false;if(!r.ok)throw new ApiError(503,'DELETE_UNKNOWN','Auth0 계정 존재 확인에 실패했습니다.');let data:{user_id?:unknown};try{data=await r.json();}catch{throw new ApiError(503,'DELETE_UNKNOWN','Auth0 계정 존재 응답을 확인하지 못했습니다.');}if(data.user_id!==subject)throw new ApiError(503,'DELETE_UNKNOWN','Auth0 반환 식별자가 일치하지 않습니다.');return true;},async remove(subject){let r:Response;try{r=await call(subject,'DELETE');}catch(e){if(e instanceof ApiError)throw e;throw new ApiError(503,'DELETE_UNKNOWN','Auth0 삭제 결과가 불명확합니다. 재확인 전에는 계정을 사용하지 못합니다.');}if(r.status===204||r.status===404)return;if([400,401,403,429].includes(r.status))throw new ApiError(503,'DELETE_REMOTE_FAILED','Auth0가 삭제 요청을 거절했습니다. 서버 권한·요청 제한을 확인하세요.');throw new ApiError(503,'DELETE_UNKNOWN','Auth0 삭제 결과를 확인하지 못했습니다.');}};
+}
+let provider:DeletionProvider|undefined;
+export function configuredDeletion(){if(process.env.AUTH0_USER_DELETION_ENABLED!=='true')throw new ApiError(503,'DELETION_NOT_CONFIGURED','사용자 삭제 기능은 서버 설정 및 delete:users 권한 준비 후 활성화됩니다.');return provider??=auth0Deletion({domain:process.env.AUTH0_MGMT_DOMAIN??'',clientId:process.env.AUTH0_MGMT_CLIENT_ID??'',clientSecret:process.env.AUTH0_MGMT_CLIENT_SECRET??'',issuer:process.env.OIDC_ISSUER??'',application:process.env.APP_ORIGIN??''});}

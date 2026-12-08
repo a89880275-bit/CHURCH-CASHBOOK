@@ -1,5 +1,5 @@
 import { trustedInvitationApplication } from './site-target';
-import { randomUUID } from 'node:crypto';
+import { randomUUID, createHash } from 'node:crypto';
 import { z } from 'zod';
 import { type Control, type User } from './schema';
 import { ApiError, type Repository } from './store';
@@ -48,6 +48,7 @@ export async function handleInvitations(args: { path: string; method: string; us
   function item(state: Control, id: string, owned = true) {
     const i = state.invitations?.find(v => v.id === id);
     if (!i) throw new ApiError(404, 'INVITATION_NOT_FOUND', '초대를 찾을 수 없습니다.');
+    if(state.userDeletions?.some(d=>(d.targetKind==='INVITATION'&&d.targetId===i.id)||(d.targetKind==='USER'&&d.targetId===i.userId)))throw new ApiError(409,'USER_DELETING','삭제 작업 중인 초대입니다.');
     if (owned && i.operationId !== operationId) throw new ApiError(409, 'INVITATION_BUSY', '다른 요청이 이 초대를 처리하고 있습니다. 상태를 새로 조회하세요.');
     if (!state.departments.some(d => d.id === i.departmentId && d.status === 'ACTIVE')) throw new ApiError(409, 'DEPARTMENT_INACTIVE', '초대한 부서가 사용 중지되었습니다.');
     if (i.userId && !state.users.some(u => u.id === i.userId && u.status === 'ACTIVE')) throw new ApiError(409, 'USER_DISABLED', '사용 중지된 사용자에게 재발송할 수 없습니다.');
@@ -104,6 +105,7 @@ export async function handleInvitations(args: { path: string; method: string; us
     await mutate(state => {
       const v = item(state, id);
       if (v.subject) { if (v.subject !== identity.subject) throw new ApiError(409, 'IDENTITY_CONFLICT', '인증 계정 연결 충돌입니다.'); return; }
+      if(state.userDeletions?.some(d=>d.subjectHash===createHash('sha256').update(identity.subject).digest('hex')))throw new ApiError(409,'DELETED_IDENTITY','삭제 요청된 인증 계정은 다시 연결할 수 없습니다.');
       if (state.users.some(u => u.subject === identity.subject)) throw new ApiError(409, 'IDENTITY_CONFLICT', '이미 연결된 인증 계정입니다.');
       const userId = randomUUID();
       state.users.push({ id: userId, subject: identity.subject, loginId: `invite.${id}`, displayName: v.displayName, role: 'ACCOUNTANT', status: 'ACTIVE', createdAt: new Date(now()).toISOString() });

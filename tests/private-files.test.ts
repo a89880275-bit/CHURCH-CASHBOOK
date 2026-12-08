@@ -18,8 +18,12 @@ describe('Vite development file privacy', () => {
       const origin = `http://127.0.0.1:${address.port}`;
       for (const path of ['/.private/probe.json', '/.private/probe.json?raw', '/.private/probe.json?import', '/server/probe.ts', '/@fs/' + join(root, '.private', 'probe.json').replaceAll('\\', '/')]) {
         const response = await fetch(origin + path);
-        expect(response.status, path).toBe(403);
-        expect(await response.text()).not.toContain('PRIVATE_FILE_PROBE');
+        // Cross-drive /@fs resolution on Windows may report missing rather than forbidden.
+        if(path.startsWith('/@fs/'))expect([403,404],path).toContain(response.status);
+        else expect(response.status,path).toBe(403);
+        const content=await response.text();
+        expect(content).not.toContain('PRIVATE_FILE_PROBE');
+        expect(content).not.toContain('SERVER_FILE_PROBE');
       }
     } finally { await server.close(); await rm(root, { recursive: true, force: true }); }
   }, 20000);
