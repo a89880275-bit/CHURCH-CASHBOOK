@@ -31,12 +31,12 @@ export async function deletionEligibility(state:Control,repo:Repository,actorId:
 const publicOperation=({subject,subjectHash,worker,leaseUntil,...d}:Operation)=>({...d,retryAfter:leaseUntil});
 export async function handleUserDeletions(a:{path:string;method:string;url:URL;user:User;repo:Repository;local:boolean;body:()=>Promise<unknown>;provider?:()=>DeletionProvider}){
  if(a.path!=='/api/admin/user-deletions'&&a.path!=='/api/admin/user-deletions/retry')return null;
- requireAdmin(a.user);const {repo}=a;let remote:DeletionProvider|undefined,configured=a.local;
- try{remote=(a.provider??configuredDeletion)();configured=true;}catch{/* Keep existing user management working without delete scope. */}
+ requireAdmin(a.user);const {repo}=a;let remote:DeletionProvider|undefined,configured=a.local;let configurationIssue:string|null=null;
+ try{remote=(a.provider??configuredDeletion)();configured=true;}catch(e){configurationIssue=e instanceof ApiError&&e.code==='DELETION_DISABLED'?'DELETION_DISABLED':'DELETION_CONFIGURATION_INVALID';/* Never expose provider errors or credentials. */}
  if(a.method==='GET'){
   const state=await repo.control(),targets=[];
   for(const [kind,id]of [...state.users.map(u=>['USER',u.id]as const),...(state.invitations??[]).filter(i=>!i.userId).map(i=>['INVITATION',i.id]as const)]){const e=await deletionEligibility(state,repo,a.user.id,kind,id);const op=state.userDeletions?.find(d=>d.targetKind===kind&&d.targetId===id);targets.push({targetKind:kind,targetId:id,displayName:e.displayName,email:e.email,departments:state.departments.filter(d=>e.departmentIds.includes(d.id)).map(d=>d.name),history:e.history,reasons:e.reasons,allowed:e.allowed&&(a.local||configured),operation:op?publicOperation(op):null});}
-  return json({configured,targets,operations:(state.userDeletions??[]).map(publicOperation)});
+  return json({configured,configurationIssue:configured?null:configurationIssue,targets,operations:(state.userDeletions??[]).map(publicOperation)});
  }
  if(!a.local&&!remote&&a.method==='POST')throw new ApiError(503,'DELETION_NOT_CONFIGURED','사용자 삭제 서버 설정 및 권한을 먼저 준비하세요.');
  if(a.method!=='POST')throw new ApiError(405,'METHOD_NOT_ALLOWED','지원하지 않는 메서드입니다.');
