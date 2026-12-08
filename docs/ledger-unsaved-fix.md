@@ -55,3 +55,7 @@ HTML의 추적용 속성만 추가했고 기존 테마·화면 배치·금액 �
 src/ledger.tsx, src/leave-guard.tsx, scripts/check-ledger-unsaved.mjs, tests/fixtures/ledger-ui.ts, package.json, docs/ledger-unsaved-fix.md, docs/deployment-policy.md.
 
 GitHub 저장 전 Netlify 저장소 연결·빌드 훅·GitHub Actions·webhook을 다시 확인한다. Netlify 배포는 별도 승인 전까지 하지 않는다. 기존 배포 대기인 사용자 삭제 기능도 이번 코드와 함께 미배포 상태로 유지한다.
+
+## 배포 후 확인
+
+사용자 승인으로 2026-12-08 10:17:34 한국시간에 코드 2742b28을 기존 https://junae-cashbook.netlify.app에 게시했다. 배포 ID 6b175aa77a6af75304efc16c, ready. 전체 338개+격리 브라우저 28항목을 재검증하고 배포한 정적 파일의 정확한 일치를 확인했다. 서버 연결/인증 경계 및 기존 자료 보존 검사도 통과했다. 실제 운영 계정으로 거래를 저장하고 행을 선택하는 최종 수동 확인은 별도다. 기존에 열어둔 페이지는 새로고침하여 새 JS 버전을 사용한다.

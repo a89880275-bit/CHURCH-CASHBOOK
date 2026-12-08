@@ -60,3 +60,7 @@ Netlify 배포는 하지 않는다. GitHub 푸시 직전 자동 배포 연결·�
 공식 근거: https://support.auth0.com/center/s/article/auth0-management-api-delete-endpoint-returns-204-instead-of-404-for-non-existent-users
 
 Auth0 삭제 권한 공식 명세: https://auth0.com/docs/api/management/v2/users/delete-users-by-id (delete:users).
+
+## 2026-12-08 배포 상태
+
+코드는 앱 버전 2742b28/Netlify 배포 6b175aa77a6af75304efc16c에 포함됐다. 다만 기존 서버의 AUTH0_USER_DELETION_ENABLED는 true로 변경하지 않았으므로 실제 사용자 삭제는 비활성화 상태다. M2M delete:users 준비·폐기용 실제 계정 검증·명시적 기능 활성화 전까지 기존 계정을 삭제하지 않는다. 로컬 격리 검증 결과와 실제 Auth0 삭제 검증을 구분한다.
