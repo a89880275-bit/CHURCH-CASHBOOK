@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Calculator, ChartNoAxesCombined, FileText, Info, LockKeyhole, RefreshCw, UsersRound, ChevronRight } from 'lucide-react';
 import './sacred-login.css';
-import churchLogo from './assets/junae-church-ci-original.jpg';
+import churchLogo from './assets/junae-church-ci-transparent.png';
 
 type Props = {
   error: string; busy: boolean; local: boolean;
@@ -32,7 +32,7 @@ export function SacredLogin({error,busy,local,identities,onLocalLogin,onOtherLog
   // Keep the existing server endpoint and full-page OIDC redirect.
   function login(){if(clicked.current||busy)return;clicked.current=true;setRedirecting(true);window.location.assign('/api/auth/login');}
   return <div className="sacred-login"><SacredBackdrop/>
-    <div className="sacred-logo"><img src={churchLogo} alt="대한예수교 장로회 주내교회"/></div>
+    <div className="sacred-logo"><img src={churchLogo} alt="대한예수교 장로회 주내교회"/><img className="sacred-logo-lettering" src={churchLogo} alt="" aria-hidden="true"/></div>
     <div className="sacred-layout"><section className="sacred-brand" aria-labelledby="sacred-slogan">
       <div className="sacred-cross" aria-hidden="true"/>
       <p className="sacred-wordmark">JUNAE CHURCH FINANCE</p>

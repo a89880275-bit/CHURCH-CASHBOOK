@@ -20,3 +20,8 @@
 @media(prefers-reduced-motion:reduce){.sacred-card{animation:none}.sacred-login .sacred-buttons button{transition:none}}
 
 .sacred-logo:has(img){background:#fff;border-radius:5px;padding:5px;box-shadow:0 3px 18px #0002}
+
+/* Preserve the supplied transparent CI pixels; whiten only its lettering at render time. */
+.sacred-logo:has(img){background:transparent;border-radius:0;padding:0;box-shadow:none}
+.sacred-logo img{filter:drop-shadow(0 2px 3px #0005)}
+.sacred-logo .sacred-logo-lettering{position:absolute;inset:0;filter:brightness(0) invert(1);clip-path:inset(75% 0 0 26%);pointer-events:none}
