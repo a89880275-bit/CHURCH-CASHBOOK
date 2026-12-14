@@ -1,0 +1,56 @@
+import { useRef, useState } from 'react';
+import { Calculator, ChartNoAxesCombined, FileText, Info, LockKeyhole, RefreshCw, UsersRound, ChevronRight } from 'lucide-react';
+import './sacred-login.css';
+import churchLogo from './assets/junae-church-ci-original.jpg';
+
+type Props = {
+  error: string; busy: boolean; local: boolean;
+  identities: {identity: string; label: string; role: string}[];
+  onLocalLogin: (identity: string) => Promise<void>;
+  onOtherLogin: () => Promise<void>;
+};
+function SacredBackdrop() {
+  return <div className="sacred-backdrop" aria-hidden="true">
+    <svg className="sacred-curves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice"><defs>
+      <linearGradient id="sacred-gold"><stop stopColor="#f5d78e"/><stop offset=".4" stopColor="#c7ab77" stopOpacity=".6"/><stop offset="1" stopColor="#c7ab77" stopOpacity="0"/></linearGradient>
+      <linearGradient id="sacred-ribbon" x2=".8" y2="1"><stop stopColor="#c7ab77" stopOpacity=".15"/><stop offset="1" stopColor="#d6e4fa" stopOpacity=".02"/></linearGradient>
+      <filter id="sacred-glow"><feGaussianBlur stdDeviation="5"/></filter>
+    </defs>
+    <path d="M-90 750C-120 350 50 190 320 150C500 110 510-100 850-90L940-50C570-20 560 160 330 200C80 260-30 410-50 760Z" fill="url(#sacred-ribbon)"/>
+    <path d="M-65 700C-80 320 140 220 320 150S490-80 910-80" fill="none" stroke="url(#sacred-gold)" strokeWidth="1.3"/>
+    <path d="M160 910C620 720 650 735 1000 840S1390 920 1530 830" fill="none" stroke="url(#sacred-gold)" strokeWidth="1.5"/>
+    <path d="M-80 710C240 720 340 850 800 860S1160 890 1490 950L1500 1050H-80Z" fill="url(#sacred-ribbon)"/>
+    <path d="M-80 710C240 720 340 850 800 860S1160 890 1490 950" fill="none" stroke="url(#sacred-gold)" strokeWidth="2"/>
+    <path d="M-50 715Q95 720 210 767" fill="none" stroke="#ffe2a0" strokeWidth="5" filter="url(#sacred-glow)"/>
+    </svg>
+    <svg className="sacred-windows" viewBox="0 0 260 450"><defs><linearGradient id="sacred-light" x2="1" y2="0"><stop stopColor="#dce7fb" stopOpacity=".45"/><stop offset="1" stopColor="#627c9e" stopOpacity=".03"/></linearGradient></defs><path d="M-20 445V135Q-20 55 35 5Q90 55 90 135V445Z" fill="url(#sacred-light)" stroke="#c7ab77" strokeOpacity=".3"/><path d="M120 445V190Q120 120 165 80Q210 120 210 190V445Z" fill="url(#sacred-light)" opacity=".3" stroke="#c7ab77" strokeOpacity=".35"/><path d="M35 10V445M-20 175L90 195M120 230L210 250M165 85V445" stroke="#0a1b30" strokeWidth="7"/></svg>
+  </div>;
+}
+export function SacredLogin({error,busy,local,identities,onLocalLogin,onOtherLogin}:Props) {
+  const [redirecting,setRedirecting]=useState(false);
+  const clicked=useRef(false), locked=busy||redirecting;
+  // Keep the existing server endpoint and full-page OIDC redirect.
+  function login(){if(clicked.current||busy)return;clicked.current=true;setRedirecting(true);window.location.assign('/api/auth/login');}
+  return <div className="sacred-login"><SacredBackdrop/>
+    <div className="sacred-logo"><img src={churchLogo} alt="대한예수교 장로회 주내교회"/></div>
+    <div className="sacred-layout"><section className="sacred-brand" aria-labelledby="sacred-slogan">
+      <div className="sacred-cross" aria-hidden="true"/>
+      <p className="sacred-wordmark">JUNAE CHURCH FINANCE</p>
+      <h1 id="sacred-slogan">신실한 섬김,<br/><span>투명한 재정.</span></h1>
+      <p className="sacred-description">교회의 소중한 재정을 정직하게 기록합니다.</p>
+      <div className="sacred-features"><div><Calculator/><span>수입·지출 관리</span></div><div><ChartNoAxesCombined/><span>회계장부 조회</span></div><div><FileText/><span>인쇄·엑셀 출력</span></div></div>
+    </section><section className="sacred-card" aria-labelledby="sacred-title">
+      <p className="sacred-welcome"><span>환영합니다</span></p>
+      <h2 id="sacred-title">주내교회 회계관리</h2>
+      <p className="sacred-thanks">오늘도 귀한 섬김에 감사드립니다.</p>
+      {error&&<p role="alert" className="sacred-error">{error}</p>}
+      {new URLSearchParams(location.search).has('error')&&<p role="alert" className="sacred-error">로그인을 완료하지 못했습니다. 다시 시도해 주세요.</p>}
+      <div className="sacred-buttons" aria-busy={locked}>
+        <button className="sacred-primary" disabled={locked} onClick={login}>{redirecting?<RefreshCw className="spin"/>:<LockKeyhole/>}{redirecting?'로그인 화면으로 이동 중…':'로그인'}</button>
+        {!local&&<button className="sacred-secondary" disabled={locked} onClick={()=>void onOtherLogin()}><UsersRound/>{busy?'계정 전환 중…':'다른 계정으로 로그인'}</button>}
+      </div>
+      <p className="sacred-help"><Info size={17}/><span>계정 및 사용 문의는 관리자에게 연락해 주세요.</span></p>
+      {local&&<details className="sacred-local"><summary>로컬 개발 검수</summary><p>운영 로그인과 별개인 로컬 검수용 계정입니다.</p>{identities.map(item=><button key={item.identity} disabled={locked} onClick={()=>void onLocalLogin(item.identity)}>{item.label} · {item.role==='ADMIN'?'관리자':'담당자'}<ChevronRight size={16}/></button>)}</details>}
+    </section></div>
+  </div>;
+}
