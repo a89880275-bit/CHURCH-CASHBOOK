@@ -42,3 +42,15 @@ dialog.modal:has(.catalog-picker){display:flex;flex-direction:column;padding:20p
  .catalog-picker .catalog-list td:nth-child(5){grid-column:2/4;grid-row:3}
  .catalog-picker .catalog-list input[type=checkbox]{width:22px;height:22px}
 }
+
+/* Registered accounts remain readable and distinct in all three themes. */
+.catalog-picker .catalog-list .catalog-row-in-use>td{background:#123d3b;color:#e4fff5}
+.catalog-picker .catalog-row-in-use>td:first-child{box-shadow:inset 3px 0 #34d399}
+.catalog-picker .catalog-registration{display:inline-block;padding:2px 7px;border:1px solid transparent;border-radius:5px;font-size:12px;line-height:1.3;white-space:nowrap}
+.catalog-picker .catalog-registration-active{background:#6ee7b7;color:#073b2b;border-color:#a7f3d0;font-weight:700}
+.catalog-picker .catalog-registration-inactive,.catalog-picker .catalog-registration-stopped{background:#483623;color:#ffe0a3;border-color:#a77a39}
+.catalog-picker .catalog-registration-review{background:#413264;color:#eadbff;border-color:#9875cf}
+:root[data-theme=classic-light] .catalog-picker .catalog-list .catalog-row-in-use>td,:root[data-theme=pastel-diary] .catalog-picker .catalog-list .catalog-row-in-use>td{background:#e1f5ed;color:#164b39}
+:root[data-theme=classic-light] .catalog-picker .catalog-registration-active,:root[data-theme=pastel-diary] .catalog-picker .catalog-registration-active{background:#14784e;color:#fff;border-color:#0c6340}
+:root[data-theme=classic-light] .catalog-picker .catalog-registration-inactive,:root[data-theme=pastel-diary] .catalog-picker .catalog-registration-inactive,:root[data-theme=classic-light] .catalog-picker .catalog-registration-stopped,:root[data-theme=pastel-diary] .catalog-picker .catalog-registration-stopped{background:#fff0ce;color:#72420a;border-color:#d8b465}
+:root[data-theme=classic-light] .catalog-picker .catalog-registration-review,:root[data-theme=pastel-diary] .catalog-picker .catalog-registration-review{background:#efe5ff;color:#603c88;border-color:#baa0d9}
