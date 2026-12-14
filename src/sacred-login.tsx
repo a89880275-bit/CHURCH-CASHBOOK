@@ -23,7 +23,13 @@ function SacredBackdrop() {
     <path d="M-80 710C240 720 340 850 800 860S1160 890 1490 950" fill="none" stroke="url(#sacred-gold)" strokeWidth="2"/>
     <path d="M-50 715Q95 720 210 767" fill="none" stroke="#ffe2a0" strokeWidth="5" filter="url(#sacred-glow)"/>
     </svg>
-    <svg className="sacred-windows" viewBox="0 0 260 450"><defs><linearGradient id="sacred-light" x2="1" y2="0"><stop stopColor="#dce7fb" stopOpacity=".45"/><stop offset="1" stopColor="#627c9e" stopOpacity=".03"/></linearGradient></defs><path d="M-20 445V135Q-20 55 35 5Q90 55 90 135V445Z" fill="url(#sacred-light)" stroke="#c7ab77" strokeOpacity=".3"/><path d="M120 445V190Q120 120 165 80Q210 120 210 190V445Z" fill="url(#sacred-light)" opacity=".3" stroke="#c7ab77" strokeOpacity=".35"/><path d="M35 10V445M-20 175L90 195M120 230L210 250M165 85V445" stroke="#0a1b30" strokeWidth="7"/></svg>
+    <svg className="sacred-windows" viewBox="0 0 240 450"><defs>
+      <linearGradient id="sacred-light" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#e5efff" stopOpacity=".8"/><stop offset=".5" stopColor="#b3c5e0" stopOpacity=".6"/><stop offset="1" stopColor="#7892b7" stopOpacity=".12"/></linearGradient>
+      <radialGradient id="sacred-window-light" cx=".28" cy=".62" r=".7"><stop stopColor="#f1f5ff" stopOpacity=".72"/><stop offset="1" stopColor="#96b0d6" stopOpacity="0"/></radialGradient>
+    </defs><path d="M8 445V135Q8 55 58 8Q108 55 108 135V445Z" fill="url(#sacred-light)" stroke="#c7ab77" strokeOpacity=".65"/>
+    <path d="M8 445V135Q8 55 58 8Q108 55 108 135V445Z" fill="url(#sacred-window-light)"/>
+    <path d="M130 445V190Q130 120 172 80Q214 120 214 190V445Z" fill="url(#sacred-light)" opacity=".22" stroke="#c7ab77" strokeOpacity=".5"/>
+    <path d="M58 10V445M8 175L108 195M130 230L214 250M172 85V445" stroke="#10243c" strokeWidth="6"/></svg>
   </div>;
 }
 export function SacredLogin({error,busy,local,identities,onLocalLogin,onOtherLogin}:Props) {
