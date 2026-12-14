@@ -120,3 +120,7 @@
 .ledger-history-pane .ledger-total-line{padding-top:5px;padding-bottom:5px}
 .ledger-workspace .ledger-history-pane .pagination{padding-top:3px;padding-bottom:3px}
 :root[data-theme=pastel-diary] .diary-ledger-book.ledger-workspace{padding-bottom:24px}
+
+/* Keep the new-entry action visible in both entry modes and narrow layouts. */
+.ledger-entry-pane .panel-heading .ledger-new-entry{flex-shrink:0;white-space:nowrap;min-height:36px;padding:7px 10px;font-size:12px;gap:5px}
+.ledger-entry-pane .panel-heading .ledger-new-entry svg{flex-shrink:0}
